@@ -33,6 +33,23 @@ UNIT_LABELS = {
     "Per 10.000 abitanti": "per 10,000 residents",
 }
 
+INDICATOR_LABELS = {
+    "01SAL001": "Life expectancy at birth",
+    "02IST003P-N22": "Tertiary qualifications (ages 25–39)",
+    "02IST006-N22": "NEET rate (ages 15–29)",
+    "03LAV001-N22": "Employment rate (ages 20–64)",
+    "03LAV003P-N22": "Youth employment rate (ages 15–29)",
+    "04BEC001P": "Disposable income per person",
+    "04BEC002P": "Average annual employee pay",
+    "10AMB008": "Urban green space (provincial capital)",
+    "10AMB017": "Separate waste collection",
+    "12SER002P": "Specialist doctors",
+    "12SER020": "Ultrafast fixed broadband coverage",
+    "07SIC004P": "Reported home burglaries",
+    "07SIC005P": "Reported pickpocketing",
+    "07SIC006P": "Reported robberies",
+}
+
 
 @st.cache_data
 def prepare_baseline(csv_contents: bytes):
@@ -50,9 +67,14 @@ def prepare_baseline(csv_contents: bytes):
     equal_weights = dict.fromkeys(AREE_ATTESE, 1)
     baseline = calcola_posizioni(calcola_indice(area_scores, equal_weights))
 
-    # Units are translated only for display in the profile tooltips.
+    # Units and indicator names are translated only for display in the profile tooltips.
     display_indicators = indicators.copy()
     display_indicators["unita"] = display_indicators["unita"].replace(UNIT_LABELS)
+    display_indicators["indicatore"] = (
+        display_indicators["indicatore_id"]
+        .map(INDICATOR_LABELS)
+        .fillna(display_indicators["indicatore_id"])
+    )
 
     return display_indicators, area_scores, baseline
 

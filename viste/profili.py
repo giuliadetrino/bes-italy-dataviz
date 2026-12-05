@@ -47,7 +47,7 @@ def _formatta_valori_originali(
         if pd.isna(valore):
             righe.append(f"• {nome}: dato mancante ({unita})")
         else:
-            righe.append(f"• {nome}: {float(valore):.2f} ({unita})")
+            righe.append(f"• {nome}: {float(valore):,.1f} ({unita})")
 
     return "<br>".join(righe)
 
