@@ -16,10 +16,18 @@ The seven dimensions are **Health, Education, Employment, Economy, Environment, 
 
 | Team member | Contribution |
 |---|---|
-| **Giulia De trino** | Extracted the environment and safety indicators. Integrated the calculation modules and the three views into the Streamlit dashboard, added the seven weight controls, and documented how to rebuild the dataset and run the app. |
+| **Giulia De Trino** | Extracted the environment and safety indicators. Integrated the calculation modules and the three views into the Streamlit dashboard, added the seven weight controls, and documented how to rebuild the dataset and run the app. |
 | **Anna Luna Orso** | Extracted the health and education indicators. Manually checked the NEET normalization, Education score, and equal-weight composite index for Turin and documented the calculations. |
-| *Federico Borghesi* | Extracted the employment indicators (ages 20–64 and 15–29), implemented area aggregation and weighted index calculation in src/indice.py, and built the province profile comparison view in viste/profili.py. |
+| **Federico Borghesi** | Extracted the employment indicators (ages 20–64 and 15–29), implemented area aggregation and weighted index calculation in src/indice.py, and built the province profile comparison view in viste/profili.py. |
 | **Giovanni Margiacchi** | Extracted the economy and services indicators. Checked that province identifiers in his extract matched those in the environment and safety extract so the datasets could be joined by province. |
+
+## Demo video
+
+[`docs/demo.mp4`](docs/demo.mp4) (88 seconds, no audio, English captions) shows the main interaction: Roma and Torino start one place apart with equal weights; raising the weight of Education and training to 100 moves Roma from 43rd to 11th and Torino from 44th to 32nd.
+
+## Presentation slides
+
+[`docs/Presentazione_dataviz.pptx`](docs/Presentazione_dataviz.pptx) contains the slides for the final presentation, with speaker notes and sources. A PDF copy is available in [`docs/Presentazione_dataviz.pdf`](docs/Presentazione_dataviz.pdf).
 
 ## Data source
 
@@ -29,6 +37,49 @@ The project uses the **2025 edition of ISTAT BES dei Territori**, with **2023** 
 |---|---|
 | `data/raw/Indicatori_per_provincia_sesso_ed.2025.xlsx` | Provincial indicator values used to extract the 2023 observations. |
 | `data/raw/Metadati_IT_ed.2025.xlsx` | Indicator descriptions and units of measurement. |
+
+Source: ISTAT, *BES dei territori*, 2025 edition — https://www.istat.it/notizia/bes-dei-territori-edizione-2025/
+
+### Indicators
+
+| Area | Code | Indicator (ISTAT name) | Unit | Direction |
+|---|---|---|---|:---:|
+| Health | `01SAL001` | Life expectancy at birth (*Speranza di vita alla nascita*) | years | + |
+| Education | `02IST003P-N22` | Tertiary qualifications, ages 25–39 (*Laureati e altri titoli terziari*) | % | + |
+| Education | `02IST006-N22` | Young people not in employment, education or training, NEET (*Giovani che non lavorano e non studiano*) | % | − |
+| Employment | `03LAV001-N22` | Employment rate, ages 20–64 (*Tasso di occupazione*) | % | + |
+| Employment | `03LAV003P-N22` | Youth employment rate, ages 15–29 (*Tasso di occupazione giovanile*) | % | + |
+| Economy | `04BEC001P` | Average disposable income per person (*Reddito medio disponibile pro capite*) | EUR | + |
+| Economy | `04BEC002P` | Average annual pay of employees (*Retribuzione media annua dei lavoratori dipendenti*) | EUR | + |
+| Environment | `10AMB008` | Urban green space (*Disponibilità di verde urbano*) | m² per resident | + |
+| Environment | `10AMB017` | Separate collection of municipal waste (*Raccolta differenziata dei rifiuti urbani*) | % | + |
+| Services | `12SER002P` | Specialist doctors (*Medici specialisti*) | per 10,000 residents | + |
+| Services | `12SER020` | Ultrafast fixed broadband coverage (*Copertura della rete fissa di accesso ultra veloce a internet*) | % | + |
+| Safety | `07SIC004P` | Reported home burglaries (*Denunce di furto in abitazione*) | per 100,000 residents | − |
+| Safety | `07SIC005P` | Reported pickpocketing (*Denunce di borseggio*) | per 100,000 residents | − |
+| Safety | `07SIC006P` | Reported robberies (*Denunce di rapina*) | per 100,000 residents | − |
+
+`+` means a higher value is better; `−` means a lower value is better.
+
+## Data preparation
+
+Every transformation is done in Python in `src/`, so the dataset can be rebuilt from the two raw workbooks.
+
+1. **Reading** (`src/lettura_istat.py`). Only the total for both sexes (`SESSO = Totale`) and provincial units are kept: ISTAT codes in the form `NN-NN-NNN`, excluding national and regional totals ending in `000`. The four former Sardinian provinces (`05-21-107` to `05-21-110`) are removed so that each territory is counted once. This leaves 107 provinces.
+2. **Extraction** (`src/salute_istruzione.py`, `src/lavoro.py`, `src/economia_servizi.py`, `src/ambiente_sicurezza.py`). Each script selects its indicators and the 2023 column, converts ISTAT text values to numbers (decimal comma to decimal point; `....` = not available, stored as missing), and assigns each indicator its area and direction.
+3. **Combination and checks** (`src/prepara_dataset.py`). The four extracts are joined into `data/elaborati/bes_2023.csv`: 1,498 rows (107 provinces × 14 indicators), no duplicate province–indicator pairs, the same province codes for every indicator. Missing values are kept, not imputed: Bolzano/Bozen has no broadband figure and Sud Sardegna has no data for the three crime indicators. Coverage per indicator is saved to `data/elaborati/copertura.csv`.
+4. **Normalization** (`src/normalizzazione.py`). Each indicator is rescaled to 0–100 with min–max scaling over all available provincial values: `100 × (x − min) / (max − min)` for `+` indicators and `100 × (max − x) / (max − min)` for `−` indicators.
+5. **Area scores and index** (`src/indice.py`). An area score is the simple mean of its normalized indicators, and is missing if any of them is missing. The well-being index is the weighted mean of the seven area scores, using the slider weights divided by their sum. Only the 105 provinces with all seven area scores are ranked.
+6. **Ranking** (`src/posizioni.py`). Provinces are ranked on the full-precision index; exact ties share the same position (1, 1, 3). Values are rounded only for display.
+
+## Limitations and assumptions
+
+- **One year.** All observations refer to 2023, so the ranking is a snapshot, not a trend.
+- **Partial view of well-being.** Fourteen indicators cover only part of the BES framework. The composite index, equal weights as the baseline and min–max scaling are the team's analytical choices, not an official ISTAT index.
+- **Urban green space covers provincial capitals only**, not the whole province.
+- **Outliers stretch the scale.** Min–max scaling depends on the observed extremes. Isernia reports 1,022.1 m² of urban green space per resident; the median of 25.7 m² therefore maps to only 2.2 points out of 100.
+- **Safety uses reported crime.** Offences not reported to the police are not captured.
+- **Two provinces are excluded** from the ranking because of missing data: Bolzano/Bozen and Sud Sardegna (105 of 107 ranked).
 
 ## Run the dashboard locally
 
